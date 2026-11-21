@@ -43,6 +43,7 @@ export function estimateSignatureStampContentHeightPx(
         | "textFontSizePx"
         | "showSignatureBlock"
         | "showStamp"
+        | "signoff"
     >
 ): number {
     const showSignature = fields?.showSignatureBlock !== false
@@ -52,11 +53,14 @@ export function estimateSignatureStampContentHeightPx(
     const signaturePx = fields?.signatureHeightPx ?? DOCUMENT_TEMPLATE_SIGNATURE_IMG_HEIGHT_PX
     const stampPx = fields?.stampHeightPx ?? DOCUMENT_TEMPLATE_STAMP_IMG_HEIGHT_PX
 
+    const signoffPx = fields?.signoff?.trim() ? textPx + 4 : 0
+
     const leftColumnPx =
         textPx +
         4 +
         signaturePx +
         4 +
+        signoffPx +
         textPx +
         4 +
         textPx
@@ -81,6 +85,10 @@ export type DocumentTemplateSignatureStampFields = {
     greetingAlt?: string
     /** Title used on pages in the *other* language (falls back to that language's default). */
     titleAlt?: string
+    /** Optional own line between the signature and the name, e.g. "i.A." (empty = no line). */
+    signoff?: string
+    /** Sign-off used on pages in the *other* language (falls back to `signoff`). */
+    signoffAlt?: string
     signatureUrl: string
     name: string
     title: string
@@ -265,6 +273,10 @@ export const DOCUMENT_TEMPLATE_SIGNATURE_STAMP_STYLES = cn(
     "[&_[data-signature-greeting]]:leading-snug",
     "[&_[data-signature-greeting]]:text-[#111827]",
     "[&_[data-signature-greeting]]:font-[Arial,Helvetica,sans-serif]",
+    "[&_[data-signature-signoff]]:m-0 [&_[data-signature-signoff]]:mt-1",
+    "[&_[data-signature-signoff]]:leading-snug",
+    "[&_[data-signature-signoff]]:text-[#111827]",
+    "[&_[data-signature-signoff]]:font-[Arial,Helvetica,sans-serif]",
     "[&_[data-signature-name]]:m-0 [&_[data-signature-name]]:mt-1",
     "[&_[data-signature-name]]:leading-snug",
     "[&_[data-signature-name]]:font-medium [&_[data-signature-name]]:text-[#111827]",
@@ -385,8 +397,14 @@ export function buildSignatureStampHtml(
 
     const stampNudgeHtml = `<span data-stamp-nudge style="display:inline-block;vertical-align:middle;${translateXStyle(fields.stampFineOffsetPx)}">${stampImgHtml}</span>`
 
+    const signoff = fields.signoff?.trim() ?? ""
+    const signoffHtml = signoff
+        ? `
+          <p data-signature-signoff style="${textStyle}margin-top:4px;">${escapeHtml(signoff)}</p>`
+        : ""
+
     const signatureInnerHtml = `<p data-signature-greeting style="${textStyle}margin-bottom:4px;">${escapeHtml(greeting)}</p>
-          <img data-signature-image src="${escapeHtml(signatureUrl)}" alt="Signature" style="display:inline-block;vertical-align:middle;height:${fields.signatureHeightPx}px;width:auto;max-width:220px;object-fit:contain;background:#ffffff;" />
+          <img data-signature-image src="${escapeHtml(signatureUrl)}" alt="Signature" style="display:inline-block;vertical-align:middle;height:${fields.signatureHeightPx}px;width:auto;max-width:220px;object-fit:contain;background:#ffffff;" />${signoffHtml}
           <p data-signature-name style="${textStyle}margin-top:4px;font-weight:500;">${escapeHtml(name)}</p>
           <p data-signature-title style="${textStyle}">${escapeHtml(title)}</p>`
 
@@ -412,6 +430,9 @@ export function buildSignatureStampHtml(
             : []),
         ...(fields.titleAlt?.trim()
             ? [`data-title-alt="${escapeHtml(fields.titleAlt.trim())}"`]
+            : []),
+        ...(fields.signoffAlt?.trim()
+            ? [`data-signoff-alt="${escapeHtml(fields.signoffAlt.trim())}"`]
             : []),
     ].join(" ")
 
@@ -466,6 +487,8 @@ export function parseSignatureStampHtml(
     return normalizeSignatureStampFields({
         greetingAlt: extractStringAttr(normalized, "data-greeting-alt") || undefined,
         titleAlt: extractStringAttr(normalized, "data-title-alt") || undefined,
+        signoff: extractDataText(normalized, "data-signature-signoff") || undefined,
+        signoffAlt: extractStringAttr(normalized, "data-signoff-alt") || undefined,
         greeting:
             extractDataText(normalized, "data-signature-greeting") ||
             DEFAULT_SIGNATURE_STAMP_FIELDS.greeting,
@@ -552,6 +575,7 @@ export function resolveSignatureStampFieldsForLocale(
         title:
             fields.titleAlt?.trim() ||
             (isDefaultSignatureText(fields.title, "title") ? defaults.title : fields.title),
+        signoff: fields.signoffAlt?.trim() || fields.signoff,
     }
 }
 

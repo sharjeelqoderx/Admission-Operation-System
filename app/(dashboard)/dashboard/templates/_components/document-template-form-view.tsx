@@ -133,6 +133,7 @@ export const DocumentTemplateFormView = memo(function DocumentTemplateFormView({
                     templateDates={templateDates}
                     watermark={watermark}
                     onBodyChange={onBodyChange}
+                    onLocaleChange={onLocaleChange}
                     onTemplateDatesChange={onTemplateDatesChange}
                     onWatermarkChange={onWatermarkChange}
                 />

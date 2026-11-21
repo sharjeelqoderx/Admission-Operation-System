@@ -74,33 +74,22 @@ export const DocumentPageBreak = Node.create({
                             type: this.name,
                             attrs: { auto: false, lang: lang ?? null },
                         })
-                        .command(({ tr, dispatch }) => {
-                            if (!dispatch) {
-                                return true
-                            }
-
+                        .command(({ tr, state: current }) => {
+                            // Put the cursor on the page after the break so typing continues there.
+                            // When the break ends up as the last node there is no paragraph to land
+                            // in, so add one. (An inner chain().focus() used to reset the cursor to
+                            // its position before the insert, leaving it above the break.)
                             const breakPos = findPageBreakPosNear(tr.doc, insertPos)
-
-                            if (breakPos === null) {
-                                dispatch(tr)
-                                return true
-                            }
-
-                            const breakNode = tr.doc.nodeAt(breakPos)
-
-                            if (!breakNode) {
-                                dispatch(tr)
-                                return true
-                            }
+                            const breakNode = breakPos === null ? null : tr.doc.nodeAt(breakPos)
+                            if (breakPos === null || !breakNode) return true
 
                             const afterBreak = breakPos + breakNode.nodeSize
-                            tr.setSelection(
-                                TextSelection.near(tr.doc.resolve(afterBreak), 1)
-                            )
-                            dispatch(tr)
+                            if (afterBreak >= tr.doc.content.size) {
+                                tr.insert(afterBreak, current.schema.nodes.paragraph.create())
+                            }
+                            tr.setSelection(TextSelection.near(tr.doc.resolve(afterBreak), 1))
                             return true
                         })
-                        .focus()
                         .scrollIntoView()
                         .run()
                 },

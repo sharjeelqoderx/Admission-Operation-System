@@ -78,7 +78,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { DocumentEditorTableMenu } from "./document-editor-table-menu"
-import { DocumentEditorPageLanguage, getPageLanguageAtCursor } from "./document-editor-page-language"
+import { DocumentEditorPageLanguage, getPageLanguageAtCursor, registerEditorPageLayout } from "./document-editor-page-language"
 import {
     Select,
     SelectContent,
@@ -159,6 +159,7 @@ import {
     parseHeaderHtml,
     type DocumentTemplateFooterFields,
     type DocumentTemplateHeaderFields,
+    applyFooterPageNumber,
 } from "@/lib/document-template/header-footer"
 import {
     buildSignatureStampHtml,
@@ -745,6 +746,7 @@ const EditorCanvas = memo(function EditorCanvas({
                     pageCount,
                     templateLocale: localeRef.current,
                 })
+                if (editor) registerEditorPageLayout(editor, { layoutRoot, sheetLayout, pageLocales: nextLocales })
                 setPageLocales((previous) =>
                     previous.length === nextLocales.length &&
                     previous.every((value, index) => value === nextLocales[index])
@@ -1089,7 +1091,7 @@ const EditorCanvas = memo(function EditorCanvas({
                                                 <div
                                                     style={{ backgroundColor: "#ffffff" }}
                                                     dangerouslySetInnerHTML={{
-                                                        __html: footerHtml,
+                                                        __html: applyFooterPageNumber(footerHtml, pageIndex, pageCount),
                                                     }}
                                                 />
                                             ) : null}
@@ -1113,6 +1115,8 @@ type DocumentEditorProps = {
     templateDates: DocumentTemplateDates
     watermark: DocumentTemplateWatermark
     onBodyChange: (html: string) => void
+    /** Page 1 uses the Letter language; the page-language selector changes it from the toolbar. */
+    onLocaleChange: (locale: TemplateLocale) => void
     onTemplateDatesChange: (d: DocumentTemplateDates) => void
     onWatermarkChange: (w: DocumentTemplateWatermark) => void
     /**
@@ -1129,6 +1133,7 @@ export const DocumentEditor = memo(function DocumentEditor({
     templateDates,
     watermark,
     onBodyChange,
+    onLocaleChange,
     onTemplateDatesChange,
     onWatermarkChange,
     toolbarTopClass = "top-0",
@@ -1649,7 +1654,7 @@ export const DocumentEditor = memo(function DocumentEditor({
                     <DocumentEditorTableMenu editor={editor} />
                     <Button type="button" variant="ghost" size="xs" className="gap-1" onClick={() => { editor.chain().focus().insertContent(buildLogoLineBlock({ align: "left" })).run(); openAssets("logo") }}><Columns3 className="size-3.5" />Logo</Button>
                     <Button type="button" variant="ghost" size="xs" className="gap-1" onClick={() => editor.chain().focus().insertDocumentPageBreak(getPageLanguageAtCursor(editor, locale).locale).run()}><SeparatorHorizontal className="size-3.5" />Break</Button>
-                    <DocumentEditorPageLanguage editor={editor} templateLocale={locale} />
+                    <DocumentEditorPageLanguage editor={editor} templateLocale={locale} onTemplateLocaleChange={onLocaleChange} />
                     <Button type="button" variant="ghost" size="xs" className="gap-1" onClick={() => setSheet("variables")}><Braces className="size-3.5" />Variables</Button>
                     <span className="mx-1 h-4 w-px bg-border" />
                     <Button type="button" variant={hasHeader ? "secondary" : "ghost"} size="xs" className="gap-1" onClick={() => setSheet("header")}><PanelTop className="size-3.5" />Header</Button>
@@ -1715,6 +1720,20 @@ export const DocumentEditor = memo(function DocumentEditor({
                                     {headerFields.logoUrl ? <Button variant="ghost" size="sm" onClick={() => patchHeader({ ...headerFields, logoUrl: "" })}>Remove</Button> : null}
                                 </div>
                                 <div className="space-y-1">
+                                    <Typography as="label" font="small">Header language</Typography>
+                                    <Select value={locale} onValueChange={(v) => onLocaleChange(v as TemplateLocale)}>
+                                        <SelectTrigger className="h-8 text-xs" aria-label="Header language"><SelectValue /></SelectTrigger>
+                                        <SelectContent className="z-[120]">
+                                            {TEMPLATE_LOCALE_OPTIONS.map((o) => (
+                                                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Typography as="p" font="small" className="text-muted-foreground">
+                                        Language of the header on page 1 (the Letter language). A standard contact text switches with it; other pages follow their own page language.
+                                    </Typography>
+                                </div>
+                                <div className="space-y-1">
                                     <Typography as="label" font="small">Contact text</Typography>
                                     <Textarea rows={3} value={headerFields.contactText} onChange={(e) => patchHeader({ ...headerFields, contactText: e.target.value })} />
                                 </div>
@@ -1759,6 +1778,22 @@ export const DocumentEditor = memo(function DocumentEditor({
                                         )}
                                         dangerouslySetInnerHTML={{ __html: footerHtml }}
                                     />
+                                </div>
+                                <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+                                    <div>
+                                        <Typography as="span" font="small">Page numbers</Typography>
+                                        <Typography as="p" font="small" className="text-muted-foreground">
+                                            Shows 1/3, 2/3, 3/3 at the bottom right of every page.
+                                        </Typography>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        variant={footerFields.showPageNumbers ? "default" : "outline"}
+                                        aria-pressed={Boolean(footerFields.showPageNumbers)}
+                                        onClick={() => patchFooter({ ...footerFields, showPageNumbers: !footerFields.showPageNumbers })}
+                                    >
+                                        {footerFields.showPageNumbers ? "On" : "Off"}
+                                    </Button>
                                 </div>
                                 {FOOTER_COLS.map(({ key, de, en }) => (
                                     <div key={key} className="space-y-1">
@@ -2149,6 +2184,22 @@ export const DocumentEditor = memo(function DocumentEditor({
                                     </Button>
                                 </div>
                                 <div className="space-y-1">
+                                    <Typography as="label" font="small">Sign-off line (optional)</Typography>
+                                    <Input
+                                        value={signatureStampFields.signoff ?? ""}
+                                        placeholder="e.g. i.A."
+                                        onChange={(e) =>
+                                            patchSignatureStamp({
+                                                ...signatureStampFields,
+                                                signoff: e.target.value,
+                                            })
+                                        }
+                                    />
+                                    <Typography as="p" font="small" className="text-muted-foreground">
+                                        Own line just above the name. Leave empty for no line.
+                                    </Typography>
+                                </div>
+                                <div className="space-y-1">
                                     <Typography as="label" font="small">Name</Typography>
                                     <Input
                                         value={signatureStampFields.name}
@@ -2188,6 +2239,19 @@ export const DocumentEditor = memo(function DocumentEditor({
                                                 patchSignatureStamp({
                                                     ...signatureStampFields,
                                                     greetingAlt: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Typography as="label" font="small">Sign-off line ({otherLocaleLabel})</Typography>
+                                        <Input
+                                            value={signatureStampFields.signoffAlt ?? ""}
+                                            placeholder={otherLocale === "en" ? "e.g. p.p." : "e.g. i.A."}
+                                            onChange={(e) =>
+                                                patchSignatureStamp({
+                                                    ...signatureStampFields,
+                                                    signoffAlt: e.target.value,
                                                 })
                                             }
                                         />
@@ -2708,6 +2772,7 @@ export const DocumentEditorPage = memo(function DocumentEditorPage({ templateId 
                 watermark={watermark}
                 toolbarTopClass="top-[3.3125rem]"
                 onBodyChange={handleBodyChange}
+                onLocaleChange={(value) => { markDirty(); setLocale(value) }}
                 onTemplateDatesChange={(value) => { markDirty(); setTemplateDates(value) }}
                 onWatermarkChange={(value) => { markDirty(); setWatermark(value) }}
             />

@@ -134,7 +134,11 @@ export type DocumentTemplateFooterFields = {
     column2: string
     column3: string
     column4: string
+    /** Show "1/3" at the bottom right of every page. */
+    showPageNumbers?: boolean
 }
+
+export const FOOTER_PAGE_NUMBERS_ATTR = "data-footer-page-numbers"
 
 export const DEFAULT_HEADER_FIELDS: DocumentTemplateHeaderFields = getDefaultHeaderFields("en")
 
@@ -310,11 +314,31 @@ export function buildFooterHtml(fields: DocumentTemplateFooterFields): string {
         )
         .join("")
 
+    const pageNumbersHtml = fields.showPageNumbers
+        ? `
+  <div ${FOOTER_PAGE_NUMBERS_ATTR} style="text-align:right;font-size:9px;color:#374151;line-height:1.4;padding:2px 0 0 0;font-family:Arial,Helvetica,sans-serif;">1/1</div>`
+        : ""
+
     return `<div class="${DOCUMENT_TEMPLATE_FOOTER_CLASS}" data-document-region="footer">
   <table style="width:100%;border:none;border-collapse:collapse;">
     <tr>${cells}</tr>
-  </table>
+  </table>${pageNumbersHtml}
 </div>`
+}
+
+/** Fills the footer's page-number slot ("2/3") for one page; no-op without page numbers. */
+export function applyFooterPageNumber<T extends string | null | undefined>(
+    footerHtml: T,
+    pageIndex: number,
+    pageCount: number
+): T {
+    if (!footerHtml || !footerHtml.includes(FOOTER_PAGE_NUMBERS_ATTR)) return footerHtml
+    const total = Math.max(1, pageCount)
+    const current = Math.min(total, Math.max(1, pageIndex + 1))
+    return footerHtml.replace(
+        new RegExp(`(<div\\b[^>]*\\b${FOOTER_PAGE_NUMBERS_ATTR}\\b[^>]*>)[\\s\\S]*?(</div>)`, "i"),
+        `$1${current}/${total}$2`
+    ) as T
 }
 
 export function parseHeaderHtml(html: string): DocumentTemplateHeaderFields | null {
@@ -352,6 +376,7 @@ export function parseFooterHtml(html: string): DocumentTemplateFooterFields | nu
         column2: columns[1] || DEFAULT_FOOTER_FIELDS.column2,
         column3: columns[2] || DEFAULT_FOOTER_FIELDS.column3,
         column4: columns[3] || DEFAULT_FOOTER_FIELDS.column4,
+        showPageNumbers: normalized.includes(FOOTER_PAGE_NUMBERS_ATTR),
     }
 }
 

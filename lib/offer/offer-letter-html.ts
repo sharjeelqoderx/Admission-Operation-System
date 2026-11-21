@@ -14,6 +14,7 @@ import {
     DOCUMENT_TEMPLATE_HEADER_FOOTER_STYLES,
     localizePageChrome,
     parseDocumentLayout,
+    applyFooterPageNumber,
 } from "@/lib/document-template/header-footer"
 import {
     DOCUMENT_TEMPLATE_FOOTER_MIN_HEIGHT_PX,
@@ -246,7 +247,7 @@ export function buildTemplateOfferLetterHtml(
                 templateLocale
             )
             const headerBlock = chrome.headerHtml ?? ""
-            const documentFooterBlock = layout.footerHtml ?? ""
+            const documentFooterBlock = applyFooterPageNumber(layout.footerHtml, index, pages.length) ?? ""
 
             return `<section class="a4-page" lang="${pageLocales[index]}">
                 ${buildDocumentPageWatermarkHtml(options?.watermark)}

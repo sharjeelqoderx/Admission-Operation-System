@@ -31,6 +31,7 @@ import {
     paginateTemplateLayoutByA4Height,
     parseDocumentLayout,
     type DocumentTemplatePageSlice,
+    applyFooterPageNumber,
 } from "@/lib/document-template/header-footer"
 import {
     renderTemplateHtmlByPageLocale,
@@ -206,13 +207,13 @@ export const DocumentTemplatePreview = memo(function DocumentTemplatePreview({
         }
     }, [runPagination])
 
-    const renderPage = (page: DocumentTemplatePageSlice, key: string, print: boolean) => (
+    const renderPage = (page: DocumentTemplatePageSlice, index: number, key: string, print: boolean) => (
         <DocumentTemplateA4PageFrame
             key={key}
             lang={page.locale}
             headerHtml={page.headerHtml}
             signatureStampHtml={page.signatureStampHtml}
-            footerHtml={page.footerHtml}
+            footerHtml={applyFooterPageNumber(page.footerHtml, index, pages.length)}
             bodyHtml={page.bodyHtml}
             watermark={watermark}
             className={print ? "document-template-print-page" : undefined}
@@ -266,7 +267,7 @@ export const DocumentTemplatePreview = memo(function DocumentTemplatePreview({
                 {isPaginated && pages.length > 0 ? (
                     <div className={A4_DOCUMENT_MULTI_PAGE_STACK_CLASS}>
                         {pages.map((page, index) =>
-                            renderPage(page, `template-page-${index}`, false)
+                            renderPage(page, index, `template-page-${index}`, false)
                         )}
                     </div>
                 ) : (
@@ -284,7 +285,7 @@ export const DocumentTemplatePreview = memo(function DocumentTemplatePreview({
                 ? createPortal(
                       <div className="document-template-print-root">
                           {pages.map((page, index) =>
-                              renderPage(page, `template-print-page-${index}`, true)
+                              renderPage(page, index, `template-print-page-${index}`, true)
                           )}
                       </div>,
                       document.body

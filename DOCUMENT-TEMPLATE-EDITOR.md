@@ -265,7 +265,7 @@ Stored as `data-page-lang="en"` on the page-break marker; the template language 
 
 - **Header** and **Sign & Stamp** have an extra "pages in the other language" field (contact text / greeting / title). Left empty, the standard wording of that language is used (`FHM // International Office // …`, `With kind regards,` / `Prorector for International Affairs`).
 - Variables are rendered per page: `{{issue_date}}`, `{{student_title}}`, `{{student_greeting}}`, `{{program_period}}` … use the language of the page they are on.
-- Templates that fake the second page with blank paragraphs keep working, but get no per-page language until a real page break is added (see `scripts/cleanup-document-templates.mjs --pages`).
+- The page-language select works on any painted page: it follows the page the cursor is on. On a page that has no page break yet (overflow or blank-paragraph pages), choosing a language inserts a page break at the start of that page carrying the language; the following page is pinned to its current language so only the selected page changes. On page 1 the select changes the Letter language.
 
 ### Automatic pagination
 
@@ -522,3 +522,8 @@ Body HTML **does not** include automatic page-break nodes — only manual `data-
 | Merge variables | `lib/document-template/variables.ts` |
 | Date variables | `lib/document-template/date-variables.ts` |
 | Header/footer | `lib/document-template/header-footer.ts` |
+
+### Sign-off line ("i.A.") and page numbers
+
+- **Sign & Stamp → Sign-off line (optional)** adds one extra line between the signature image and the name (e.g. `i.A.`). Empty = no line. The "other language pages" box has a matching *Sign-off line* field (e.g. `p.p.`); if it is empty the main text is used on those pages too. Stored as `data-signature-signoff` / `data-signoff-alt`.
+- **Footer → Page numbers** shows `1/3`, `2/3`, `3/3` at the bottom right of every page (editor, view, print/PDF and offer letters). Stored as a `data-footer-page-numbers` slot in the footer block; the number is filled per page when rendering.
