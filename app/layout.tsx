@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import Providers from "./providers";
 import { AuthProvider } from "./AuthProvider";
 import { PageLoader } from "@/components/shared/page-loader";
+import { AppStopped } from "./_components/app-stopped";
 
 const publicSans = Public_Sans({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -31,11 +32,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", publicSans.variable)}
     >
       <body cz-shortcut-listen="true" className="app-bg">
-        <Providers>
+        {/* TEMP: application stopped. Remove <AppStopped /> and uncomment the block below to restore access. */}
+        <AppStopped />
+        {/* <Providers>
           <Suspense fallback={<PageLoader fullScreen />}>
             <AuthProvider>{children}</AuthProvider>
           </Suspense>
-        </Providers>
+        </Providers> */}
       </body>
     </html>
   );

@@ -5,6 +5,15 @@ import { isAuthPath, isProtectedPath, isSignupEmailStep } from "@/lib/routes"
 const SESSION_FLAG = "aos_session"
 
 export async function proxy(request: NextRequest) {
+    // TEMP: application stopped — every route (pages, API, server actions) goes to the root stopped screen.
+    // Remove this block to restore access.
+    if (request.nextUrl.pathname !== "/" || (request.method !== "GET" && request.method !== "HEAD")) {
+        const rootUrl = request.nextUrl.clone()
+        rootUrl.pathname = "/"
+        rootUrl.search = ""
+        return NextResponse.redirect(rootUrl, 303)
+    }
+
     const response = NextResponse.next({ request })
     const supabase = await createSupabaseProxyClient(request, response)
     const pathname = request.nextUrl.pathname
@@ -45,6 +54,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
     matcher: [
-        "/((?!_next/static|_next/image|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
     ],
+    // TEMP: "api/" removed from the exclusion above so API routes are blocked too.
+    // Original: "/((?!_next/static|_next/image|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"
 }
